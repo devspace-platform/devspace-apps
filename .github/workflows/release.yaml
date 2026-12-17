@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+# По умолчанию токену workflow не даём ничего,
+# нужные права поднимаем на уровне job.
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # Открывает секреты environment "release".
+    # Environment привязан к тегам v*, создавать которые может только владелец org.
+    environment: release
+    permissions:
+      contents: read   # checkout
+      id-token: write  # OIDC-токен для keyless cosign
+    env:
+      REGISTRY: harbor.devspace.cloupard.io
+      OCI_REPO: devspace-apps/packages
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # полная история: cozypkg push берёт провенанс из git describe
+
+      - name: Install flux CLI
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac  # v2.10.2
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Install cozypkg
+        run: |
+          # Версию держи в соответствии с кластерами.
+          # Имя ассета сверь со страницей релиза cozystack.
+          curl -fsSL -o /tmp/cozypkg.tgz \
+            https://github.com/cozystack/cozystack/releases/download/v1.7.4/cozypkg-linux-amd64.tar.gz
+          tar -xzf /tmp/cozypkg.tgz -C /tmp
+          sudo install /tmp/cozypkg /usr/local/bin/cozypkg
+          cozypkg --version
+
+      - name: Login to Harbor
+        # Секреты передаются через env, а не подстановкой в текст скрипта:
+        # подстановка ${{ }} происходит до запуска шелла, и $ в логине робота
+        # (robot$devspace-apps+...) шелл съел бы как свою переменную.
+        env:
+          HARBOR_USER: ${{ secrets.HARBOR_ROBOT_USER }}
+          HARBOR_TOKEN: ${{ secrets.HARBOR_ROBOT_TOKEN }}
+        run: |
+          echo "$HARBOR_TOKEN" | docker login "$REGISTRY" -u "$HARBOR_USER" --password-stdin
+
+      - name: Validate
+        run: cozypkg validate . --helm-lint
+
+      - name: Push package
+        run: cozypkg push "oci://${REGISTRY}/${OCI_REPO}:${GITHUB_REF_NAME}" --path .
+
+      - name: Sign (keyless)
+        # Подпись без ключа: cosign берёт OIDC-токен job'ы (id-token: write),
+        # identity в сертификате = этот workflow этого репозитория.
+        # cosign сам разрешит тег в digest и подпишет digest.
+        run: cosign sign --yes "${REGISTRY}/${OCI_REPO}:${GITHUB_REF_NAME}"
