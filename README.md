@@ -1,27 +1,38 @@
-# devspace.site-gateway
+# DevSpace packages for Cozystack
 
-An External-Apps repository for [Cozystack](https://cozystack.io), built around
-the `PackageSource` model.
+An External-Apps repository for [Cozystack](https://cozystack.io):
+DevSpace applications packaged for the Cozystack Marketplace,
+built around the `PackageSource` model.
+
+## Applications
+
+| PackageSource | Description |
+| --- | --- |
+| `devspace.site-gateway` | S2S IPsec gateway |
 
 ## Layout
 
 ```text
 packages/
-  core/platform/sources/site-gateway.yaml   # PackageSource: variants, components, dependsOn
-  apps/site-gateway/                        # application Helm chart
-  system/site-gateway-rd/                   # ApplicationDefinition registration (cozyrds/)
+  core/platform/sources/   # one PackageSource per application
+  apps/<app>/              # application Helm charts
+  system/<app>-rd/         # ApplicationDefinition registration (cozyrds/)
 ```
 
 ## Publish
 
+Releases are built, pushed and keyless-signed by CI on `v*` tags.
+Artifacts live in `oci://harbor.devspace.cloupard.io/devspace-apps/packages`.
+
+Local validation:
+
 ```bash
-cozypkg validate .
-cozypkg push oci://<registry>/site-gateway:<tag>
+cozypkg validate . --helm-lint
 ```
 
 ## Connect and install (on a Cozystack cluster)
 
 ```bash
-cozypkg tap oci://<registry>/site-gateway:<tag>   # connect the repository; installs nothing
-cozypkg add devspace.site-gateway                          # install the app
+cozypkg tap oci://harbor.devspace.cloupard.io/devspace-apps/packages:<tag>   # connect; installs nothing
+cozypkg add devspace.site-gateway                                            # install the app
 ```
