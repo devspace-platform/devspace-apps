@@ -1,0 +1,4 @@
+apiVersion: v2
+name: site-gateway-rd
+description: ApplicationDefinition registration for site-gateway
+version: 0.1.0

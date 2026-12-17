@@ -1,0 +1,20 @@
+apiVersion: cozystack.io/v1alpha1
+kind: ApplicationDefinition
+metadata:
+  name: site-gateway
+spec:
+  application:
+    kind: SiteGateway
+    openAPISchema: ""
+    plural: site-gateways
+    singular: site-gateway
+  release:
+    prefix: site-gateway-
+    chartRef:
+      kind: ExternalArtifact
+      name: devspace-site-gateway-default-site-gateway
+      namespace: cozy-system
+  dashboard:
+    singular: SiteGateway
+    plural: site-gateways
+    category: Other

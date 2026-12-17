@@ -1,0 +1,4 @@
+apiVersion: v2
+name: site-gateway
+description: site-gateway application chart
+version: 0.1.0

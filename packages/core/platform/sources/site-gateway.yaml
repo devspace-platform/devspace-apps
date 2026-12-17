@@ -1,0 +1,19 @@
+apiVersion: cozystack.io/v1alpha1
+kind: PackageSource
+metadata:
+  name: devspace.site-gateway
+spec:
+  sourceRef:
+    kind: OCIRepository
+    name: site-gateway-packages
+    namespace: cozy-system
+    path: /
+  variants:
+    - name: default
+      components:
+        - name: site-gateway
+          path: apps/site-gateway
+        - name: site-gateway-rd
+          path: system/site-gateway-rd
+          install:
+            namespace: cozy-system
