@@ -2,19 +2,36 @@ apiVersion: cozystack.io/v1alpha1
 kind: ApplicationDefinition
 metadata:
   name: site-gateway
+  annotations:
+    release.cozystack.io/helm-install-disable-wait: "true"
 spec:
   application:
     kind: SiteGateway
-    openAPISchema: ""
-    plural: site-gateways
-    singular: site-gateway
+    singular: sitegateway
+    plural: sitegateways
+    openAPISchema: "{\"title\":\"Chart Values\",\"type\":\"object\",\"properties\":{\"peer\":{\"description\":\"The remote IPsec device. The gateway VM starts once address and subnets are set.\",\"type\":\"object\",\"default\":{},\"required\":[\"address\",\"esp\",\"ike\"],\"properties\":{\"address\":{\"description\":\"Public IPv4 address of the device.\",\"type\":\"string\",\"default\":\"\",\"pattern\":\"^(((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))?$\"},\"esp\":{\"description\":\"ESP proposal in strongSwan notation.\",\"type\":\"string\",\"default\":\"aes256-sha256-modp2048\",\"maxLength\":256,\"pattern\":\"^[a-z0-9]+([-_,][a-z0-9]+)*$\"},\"ike\":{\"description\":\"IKE proposal in strongSwan notation.\",\"type\":\"string\",\"default\":\"aes256-sha256-modp2048\",\"maxLength\":256,\"pattern\":\"^[a-z0-9]+([-_,][a-z0-9]+)*$\"},\"subnets\":{\"description\":\"Networks behind the device that the tunnel reaches.\",\"type\":\"array\",\"default\":[],\"items\":{\"type\":\"string\"}}}},\"localAddress\":{\"description\":\"Address the remote side sees for this tenant. It reaches the exposed services on it, and traffic to the remote targets comes from it.\",\"type\":\"string\",\"default\":\"172.31.255.1\",\"pattern\":\"^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\"},\"exposedServices\":{\"description\":\"Services of the tenant the remote side reaches through the tunnel, over TCP.\",\"type\":\"array\",\"default\":[],\"items\":{\"type\":\"object\",\"required\":[\"listenPort\",\"port\",\"targetService\"],\"properties\":{\"listenPort\":{\"description\":\"Port on localAddress.\",\"type\":\"integer\"},\"port\":{\"description\":\"Port of the service.\",\"type\":\"integer\"},\"targetService\":{\"description\":\"Service in the namespace of the tenant.\",\"type\":\"string\",\"maxLength\":63,\"pattern\":\"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$\"}}}},\"remoteTargets\":{\"description\":\"Addresses behind the remote device that the tenant reaches through the tunnel, over TCP.\",\"type\":\"array\",\"default\":[],\"items\":{\"type\":\"object\",\"required\":[\"localPort\",\"name\",\"remoteHost\",\"remotePort\"],\"properties\":{\"localPort\":{\"description\":\"Port of that Service.\",\"type\":\"integer\"},\"name\":{\"description\":\"Name of the rule, the Service for it is site-gateway-<app>-<name>.\",\"type\":\"string\",\"maxLength\":63,\"pattern\":\"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$\"},\"remoteHost\":{\"description\":\"IPv4 address behind the remote device.\",\"type\":\"string\",\"pattern\":\"^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\"},\"remotePort\":{\"description\":\"Port on remoteHost.\",\"type\":\"integer\"}}}},\"instanceType\":{\"description\":\"Instance type of the gateway VM.\",\"type\":\"string\",\"default\":\"u1.small\",\"maxLength\":253,\"pattern\":\"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$\"},\"storageClass\":{\"description\":\"Storage class of the gateway disk.\",\"type\":\"string\",\"default\":\"replicated\",\"maxLength\":253,\"pattern\":\"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$\"}}}"
   release:
     prefix: site-gateway-
+    labels:
+      sharding.fluxcd.io/key: tenants
     chartRef:
       kind: ExternalArtifact
       name: devspace-site-gateway-default-site-gateway
       namespace: cozy-system
   dashboard:
-    singular: SiteGateway
-    plural: site-gateways
-    category: Other
+    category: NaaS
+    singular: Site Gateway
+    plural: Site Gateways
+    description: Site-to-site IPsec tunnel to a remote network
+    tags:
+      - network
+    icon: PHN2ZyB3aWR0aD0iMTQ0IiBoZWlnaHQ9IjE0NCIgdmlld0JveD0iMCAwIDE0NCAxNDQiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNDQiIGhlaWdodD0iMTQ0IiByeD0iMjQiIGZpbGw9InVybCgjc2l0ZV9nYXRld2F5X2JnKSIvPgo8ZyBtYXNrPSJ1cmwoI3NpdGVfZ2F0ZXdheV9jdXRvdXRzKSIgZmlsbD0id2hpdGUiPgo8cmVjdCB4PSIxNiIgeT0iNDQiIHdpZHRoPSIzNCIgaGVpZ2h0PSI2MiIgcng9IjUiLz4KPHJlY3QgeD0iOTQiIHk9IjQ0IiB3aWR0aD0iMzQiIGhlaWdodD0iNjIiIHJ4PSI1Ii8+CjxyZWN0IHg9IjUwIiB5PSI3MSIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjgiLz4KPHJlY3QgeD0iNjAiIHk9IjczIiB3aWR0aD0iMjQiIGhlaWdodD0iMjAiIHJ4PSI0Ii8+CjwvZz4KPHBhdGggZD0iTTY1IDczVjY3YTcgNyAwIDAgMSAxNCAwdjYiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iNSIvPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJzaXRlX2dhdGV3YXlfYmciIHgxPSIxMCIgeTE9IjE1LjUiIHgyPSIxNDQiIHkyPSIxMzEuNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjMUY4RkQ4Ii8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBCMkU2QiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bWFzayBpZD0ic2l0ZV9nYXRld2F5X2N1dG91dHMiIG1hc2tVbml0cz0idXNlclNwYWNlT25Vc2UiIHg9IjAiIHk9IjAiIHdpZHRoPSIxNDQiIGhlaWdodD0iMTQ0Ij4KPHJlY3Qgd2lkdGg9IjE0NCIgaGVpZ2h0PSIxNDQiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0yMyA1M2g4djhoLTh6TTIzIDY2aDh2OGgtOHpNMjMgNzloOHY4aC04ek0zNSA1M2g4djhoLTh6TTM1IDY2aDh2OGgtOHpNMzUgNzloOHY4aC04ek0xMDEgNTNoOHY4aC04ek0xMDEgNjZoOHY4aC04ek0xMDEgNzloOHY4aC04ek0xMTMgNTNoOHY4aC04ek0xMTMgNjZoOHY4aC04ek0xMTMgNzloOHY4aC04eiIgZmlsbD0iYmxhY2siLz4KPGNpcmNsZSBjeD0iNzIiIGN5PSI4MyIgcj0iMy41IiBmaWxsPSJibGFjayIvPgo8L21hc2s+CjwvZGVmcz4KPC9zdmc+Cg==
+    keysOrder: [["apiVersion"], ["appVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "peer"], ["spec", "peer", "address"], ["spec", "peer", "subnets"], ["spec", "peer", "ike"], ["spec", "peer", "esp"], ["spec", "localAddress"], ["spec", "exposedServices"], ["spec", "remoteTargets"], ["spec", "instanceType"], ["spec", "storageClass"]]
+  secrets:
+    include:
+      - resourceNames:
+          - site-gateway-{{ .name }}
+  services:
+    include:
+      - matchLabels:
+          apps.cozystack.io/user-service: "true"

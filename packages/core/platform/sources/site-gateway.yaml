@@ -10,6 +10,13 @@ spec:
     path: /
   variants:
     - name: default
+      dependsOn:
+        - cozystack.networking
+        - cozystack.cozy-proxy
+        - cozystack.kubevirt
+        - cozystack.kubevirt-cdi
+        - cozystack.vm-default-images
+        - cozystack.cozystack-engine
       components:
         - name: site-gateway
           path: apps/site-gateway

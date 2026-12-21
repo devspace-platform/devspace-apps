@@ -1,0 +1,132 @@
+suite: site-gateway
+
+release:
+  name: site-gateway-test
+  namespace: tenant-test
+
+set:
+  peer:
+    address: 203.0.113.10
+    subnets: [192.168.10.0/24]
+
+kubernetesProvider:
+  scheme:
+    "v1/Secret":
+      gvr: {version: v1, resource: secrets}
+      namespaced: true
+    "v1/Service":
+      gvr: {version: v1, resource: services}
+      namespaced: true
+  objects:
+    - kind: Secret
+      apiVersion: v1
+      metadata: {name: site-gateway-test, namespace: tenant-test}
+      data: {psk: c2VjcmV0}
+    - kind: Service
+      apiVersion: v1
+      metadata: {name: kubernetes, namespace: default}
+      spec: {clusterIP: 10.96.0.1}
+    - kind: Service
+      apiVersion: v1
+      metadata: {name: postgres-db-rw, namespace: tenant-test}
+      spec: {clusterIP: 10.96.10.10}
+    - kind: Service
+      apiVersion: v1
+      metadata: {name: vm-instance-app, namespace: tenant-test}
+      spec: {clusterIP: None}
+
+tests:
+  - it: starts no gateway VM until the peer is set
+    templates: [templates/vm.yaml, templates/secret.yaml, templates/workloadmonitor.yaml]
+    set:
+      peer.subnets: []
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/vm.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/secret.yaml
+      - equal:
+          path: spec.minReplicas
+          value: 0
+        template: templates/workloadmonitor.yaml
+
+  - it: bills the public IP and the disk with the gateway
+    templates: [templates/service.yaml, templates/vm.yaml]
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/instance"]
+          value: site-gateway-test
+        documentIndex: 0
+        template: templates/service.yaml
+      - equal:
+          path: spec.dataVolumeTemplates[0].metadata.labels["app.kubernetes.io/instance"]
+          value: site-gateway-test
+        template: templates/vm.yaml
+
+  - it: attaches the token disk where the guest mounts it
+    templates: [templates/vm.yaml]
+    asserts:
+      - contains:
+          path: spec.template.spec.domain.devices.disks
+          content: {name: token, disk: {bus: virtio}, serial: token}
+
+  - it: keeps the pre-shared key and reaches the API by its cluster IP
+    templates: [templates/secret.yaml]
+    asserts:
+      - equal:
+          path: stringData.psk
+          value: secret
+        documentIndex: 0
+      - matchRegex:
+          path: stringData["swanctl.conf"]
+          pattern: 'secret = "secret"'
+        documentIndex: 1
+      - matchRegex:
+          path: stringData.userdata
+          pattern: 'https://10\.96\.0\.1/api/v1/namespaces/'
+        documentIndex: 1
+
+  - it: forwards an exposed service by its name
+    templates: [templates/secret.yaml]
+    set:
+      exposedServices:
+        - {listenPort: 5432, targetService: postgres-db-rw, port: 5432}
+    asserts:
+      - matchRegex:
+          path: stringData["nftables.conf"]
+          pattern: 'ip saddr \{ 192\.168\.10\.0/24 \} ip daddr 172\.31\.255\.1 tcp dport 5432 dnat to @postgres-db-rw@:5432'
+        documentIndex: 1
+
+  - it: refuses an exposed service without a cluster IP
+    templates: [templates/secret.yaml]
+    set:
+      exposedServices:
+        - {listenPort: 22, targetService: vm-instance-app, port: 22}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'service vm-instance-app has no cluster IP'
+
+  - it: gives each remote target its own gateway port
+    templates: [templates/service.yaml, templates/secret.yaml]
+    set:
+      remoteTargets:
+        - {name: erp, localPort: 443, remoteHost: 192.168.10.5, remotePort: 8443}
+        - {name: ssh, localPort: 22, remoteHost: 192.168.10.6, remotePort: 22}
+    asserts:
+      - equal:
+          path: metadata.name
+          value: site-gateway-test-ssh
+        documentIndex: 2
+        template: templates/service.yaml
+      - equal:
+          path: spec.ports[0]
+          value: {port: 22, targetPort: 20001}
+        documentIndex: 2
+        template: templates/service.yaml
+      - matchRegex:
+          path: stringData["nftables.conf"]
+          pattern: 'ip saddr @POD_NET@ tcp dport 20001 dnat to 192\.168\.10\.6:22'
+        documentIndex: 1
+        template: templates/secret.yaml

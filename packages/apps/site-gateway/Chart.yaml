@@ -1,4 +1,4 @@
 apiVersion: v2
 name: site-gateway
-description: site-gateway application chart
+description: Site-to-site IPsec gateway for a tenant
 version: 0.1.0

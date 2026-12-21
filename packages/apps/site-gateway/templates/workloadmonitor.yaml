@@ -1,0 +1,16 @@
+{{- $replicas := 0 }}
+{{- if and .Values.peer.address .Values.peer.subnets }}
+{{- $replicas = 1 }}
+{{- end }}
+apiVersion: cozystack.io/v1alpha1
+kind: WorkloadMonitor
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ $replicas }}
+  minReplicas: {{ $replicas }}
+  kind: site-gateway
+  type: site-gateway
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  version: {{ .Chart.Version }}

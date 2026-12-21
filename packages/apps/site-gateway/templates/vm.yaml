@@ -1,0 +1,61 @@
+{{- if and .Values.peer.address .Values.peer.subnets }}
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  runStrategy: Always
+  instancetype:
+    kind: VirtualMachineClusterInstancetype
+    name: {{ .Values.instanceType | quote }}
+  dataVolumeTemplates:
+    - metadata:
+        name: {{ .Release.Name }}
+        labels:
+          app.kubernetes.io/instance: {{ .Release.Name }}
+      spec:
+        source:
+          pvc:
+            namespace: cozy-public
+            name: vm-default-images-ubuntu-24.04
+        storage:
+          storageClassName: {{ .Values.storageClass | quote }}
+  template:
+    metadata:
+      annotations:
+        kubevirt.io/allow-pod-bridge-network-live-migration: "true"
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        policy.cozystack.io/allow-to-apiserver: "true"
+    spec:
+      domain:
+        devices:
+          disks:
+            - name: system
+              disk:
+                bus: virtio
+            - name: cloudinit
+              disk:
+                bus: virtio
+            - name: token
+              disk:
+                bus: virtio
+              serial: token
+          interfaces:
+            - name: default
+              bridge: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: system
+          dataVolume:
+            name: {{ .Release.Name }}
+        - name: cloudinit
+          cloudInitNoCloud:
+            secretRef:
+              name: {{ .Release.Name }}-config
+        - name: token
+          secret:
+            secretName: {{ .Release.Name }}-token
+{{- end }}

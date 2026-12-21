@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    apps.cozystack.io/user-service: "true"
+    service.kubernetes.io/service-proxy-name: cozy-proxy
+  annotations:
+    networking.cozystack.io/wholeIP: "true"
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  allocateLoadBalancerNodePorts: false
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - port: 65535
+{{- range $i, $t := .Values.remoteTargets }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $t.name }}
+  labels:
+    apps.cozystack.io/user-service: "true"
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  ports:
+    - port: {{ $t.localPort }}
+      targetPort: {{ add 20000 $i }}
+{{- end }}
