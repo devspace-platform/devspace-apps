@@ -1,5 +1,7 @@
 # DevSpace packages for Cozystack
 
+Maintained by [Cloupard](https://cloupard.kz/), a [Cozystack adopter](https://github.com/cozystack/cozystack/blob/main/ADOPTERS.md).
+
 An External-Apps repository for [Cozystack](https://cozystack.io):
 DevSpace applications packaged for the Cozystack Marketplace,
 built around the `PackageSource` model.
@@ -9,6 +11,12 @@ built around the `PackageSource` model.
 | PackageSource | Description |
 | --- | --- |
 | `devspace.site-gateway` | S2S IPsec gateway |
+
+## Requirements
+
+`devspace.site-gateway`: installing this application also pulls in the platform
+KubeVirt stack and the `vm-default-images` package (16 VM images). Make sure
+cluster storage has headroom for the images and for each gateway VM disk.
 
 ## Layout
 

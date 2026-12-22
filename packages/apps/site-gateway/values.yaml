@@ -13,7 +13,7 @@
 ## @maxLength 256
 ## @pattern ^[a-z0-9]+([-_,][a-z0-9]+)*$
 
-## @param {Peer} peer - The remote IPsec device. The gateway VM starts once address and subnets are set.
+## @param {Peer} peer - The remote IPsec device. The gateway VM starts once address and subnets are set. The PSK is generated automatically and appears in the instance secrets after deployment. Set the same PSK on the remote device.
 peer:
   address: ""
   subnets: []
