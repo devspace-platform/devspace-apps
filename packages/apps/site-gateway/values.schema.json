@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "peer": {
-      "description": "The remote IPsec device. The gateway VM starts once address and subnets are set.",
+      "description": "The remote IPsec device. The gateway VM starts once address and subnets are set. The PSK is generated automatically and appears in the instance secrets after deployment. Set the same PSK on the remote device.",
       "type": "object",
       "default": {},
       "required": [
