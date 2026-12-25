@@ -26,7 +26,6 @@ spec:
         kubevirt.io/allow-pod-bridge-network-live-migration: "true"
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
-        policy.cozystack.io/allow-to-apiserver: "true"
     spec:
       domain:
         devices:

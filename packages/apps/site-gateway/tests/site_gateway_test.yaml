@@ -5,6 +5,8 @@ release:
   namespace: tenant-test
 
 set:
+  _cluster:
+    api-server-endpoint: https://api.example.org:443
   peer:
     address: 203.0.113.10
     subnets: [192.168.10.0/24]
@@ -22,10 +24,6 @@ kubernetesProvider:
       apiVersion: v1
       metadata: {name: site-gateway-test, namespace: tenant-test}
       data: {psk: c2VjcmV0}
-    - kind: Service
-      apiVersion: v1
-      metadata: {name: kubernetes, namespace: default}
-      spec: {clusterIP: 10.96.0.1}
     - kind: Service
       apiVersion: v1
       metadata: {name: postgres-db-rw, namespace: tenant-test}
@@ -72,7 +70,7 @@ tests:
           path: spec.template.spec.domain.devices.disks
           content: {name: token, disk: {bus: virtio}, serial: token}
 
-  - it: keeps the pre-shared key and reaches the API by its cluster IP
+  - it: keeps the pre-shared key and reaches the API at its published endpoint
     templates: [templates/secret.yaml]
     asserts:
       - equal:
@@ -85,7 +83,19 @@ tests:
         documentIndex: 1
       - matchRegex:
           path: stringData.userdata
-          pattern: 'https://10\.96\.0\.1/api/v1/namespaces/'
+          pattern: 'https://api\.example\.org:443/api/v1/namespaces/'
+        documentIndex: 1
+
+  - it: opens no ssh and starts a tunnel that is down
+    templates: [templates/secret.yaml]
+    asserts:
+      - matchRegex:
+          path: stringData.userdata
+          pattern: 'bootcmd:\n  - systemctl mask --now ssh\.socket ssh\.service'
+        documentIndex: 1
+      - matchRegex:
+          path: stringData.sync
+          pattern: 'CONNECTING\|INSTALL\|REKEY \]\] \|\| swanctl --initiate --child site'
         documentIndex: 1
 
   - it: forwards an exposed service by its name
