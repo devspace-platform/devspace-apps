@@ -1,0 +1,24 @@
+apiVersion: cozystack.io/v1alpha1
+kind: PackageSource
+metadata:
+  name: devspace.kubernetes-cluster
+spec:
+  sourceRef:
+    kind: OCIRepository
+    name: kubernetes-cluster-packages
+    namespace: cozy-system
+    path: /
+  variants:
+    - name: default
+      dependsOn:
+        - cozystack.kubernetes-application
+        - cozystack.kubernetes-nodes-application
+        - cozystack.kubernetes-worker-image
+        - cozystack.cozystack-engine
+      components:
+        - name: kubernetes-cluster
+          path: apps/kubernetes-cluster
+        - name: kubernetes-cluster-rd
+          path: system/kubernetes-cluster-rd
+          install:
+            namespace: cozy-system

@@ -1,0 +1,168 @@
+## @name {string} - Cluster name.
+## @maxLength 32
+
+##
+## @section Cluster
+##
+
+## @enum {string} Version
+## @value v1.35
+## @value v1.34
+## @value v1.33
+## @value v1.32
+## @value v1.31
+
+## @param {Version} version - Kubernetes version of the control plane and the nodes.
+version: v1.35
+
+## @param {string} storageClass - Storage for volumes in the cluster. Cannot be changed later.
+## @maxLength 253
+## @pattern ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+## @immutable
+## @x-cozystack-options {source: storageclass}
+storageClass: replicated
+
+##
+## @section Worker nodes
+##
+
+## @typedef {struct} Nodes - Worker nodes of the cluster.
+## @field {string} instanceType - CPU and memory of each node.
+## @x-cozystack-options {source: instancetype}
+## @field {int} minReplicas - Minimum number of nodes. 0 starts them on demand.
+## @minimum 0
+## @field {int} maxReplicas - Maximum number of nodes under load.
+## @minimum 0
+## @field {quantity} diskSize - Node disk for images, logs and temporary data.
+
+## @param {Nodes} nodes - Worker nodes. The cluster adds and removes them between the minimum and the maximum by load.
+nodes:
+  instanceType: u1.medium
+  minReplicas: 0
+  maxReplicas: 10
+  diskSize: 20Gi
+  storageClass: replicated
+  roles:
+    - ingress-nginx
+  resources: {}
+  gpus: []
+  kubelet: {}
+  logSerialConsole: false
+  maxUnhealthy: "50%"
+  nodeStartupTimeout: 20m
+  readyUnknownTimeout: 5m
+  readyFalseTimeout: 10m
+  maxNodeProvisionTime: 30m
+  osImage:
+    builtin: {}
+
+##
+## @section Control plane
+##
+
+## @typedef {struct} ControlPlane - Control plane of the cluster.
+## @field {int} replicas - Number of control plane replicas. Use 2 or more for high availability.
+## @minimum 1
+
+## @param {ControlPlane} controlPlane - Control plane. It runs on the platform side and takes no worker nodes.
+controlPlane:
+  replicas: 2
+  apiServer:
+    resources: {}
+    resourcesPreset: c1.medium
+    extraArgs: []
+    admissionControllers: []
+    extraVolumes: []
+    extraVolumeMounts: []
+  controllerManager:
+    resources: {}
+    resourcesPreset: t1.micro
+  scheduler:
+    resources: {}
+    resourcesPreset: t1.micro
+  konnectivity:
+    server:
+      resources: {}
+      resourcesPreset: t1.micro
+  kubelet:
+    preferredAddressTypes: []
+
+##
+## @section Addons
+##
+
+## @enum {string} IngressExposeMethod
+## @value Proxied
+## @value LoadBalancer
+
+## @typedef {struct} IngressNginx - Ingress controller for HTTP and HTTPS traffic.
+## @field {bool} enabled - Install ingress-nginx.
+## @field {IngressExposeMethod} exposeMethod - Proxied sends traffic for the domains below through the platform ingress. LoadBalancer gives the controller its own public IP.
+## @field {[]string} hosts - Domains served by this cluster. Used only with Proxied.
+
+## @typedef {struct} CertManager - TLS certificate management.
+## @field {bool} enabled - Install cert-manager.
+
+## @typedef {struct} GatewayAPI - Gateway API support.
+## @field {bool} enabled - Enable Gateway API.
+
+## @typedef {struct} MonitoringAgents - Metrics and logs collection.
+## @field {bool} enabled - Send metrics and logs of the cluster to the monitoring of the tenant.
+
+## @typedef {struct} Addons - Components installed into the cluster.
+## @field {IngressNginx} ingressNginx - Ingress controller for HTTP and HTTPS traffic.
+## @field {CertManager} certManager - Issues and renews TLS certificates.
+## @field {GatewayAPI} gatewayAPI - Gateway API support in the cluster.
+## @field {MonitoringAgents} monitoringAgents - Collects metrics and logs of the cluster.
+
+## @param {Addons} addons - Components installed into the cluster.
+addons:
+  ingressNginx:
+    enabled: false
+    exposeMethod: Proxied
+    hosts: []
+    valuesOverride: {}
+  certManager:
+    enabled: false
+    valuesOverride: {}
+  gatewayAPI:
+    enabled: false
+  monitoringAgents:
+    enabled: false
+    valuesOverride: {}
+  cilium:
+    valuesOverride: {}
+  coredns:
+    valuesOverride: {}
+  verticalPodAutoscaler:
+    valuesOverride: {}
+  velero:
+    enabled: false
+    valuesOverride: {}
+  gpuOperator:
+    enabled: false
+    valuesOverride: {}
+  hami:
+    enabled: false
+    valuesOverride: {}
+  ouroboros:
+    enabled: false
+    valuesOverride: {}
+
+host: ""
+
+oidc:
+  mode: None
+  customConfig:
+    config: ""
+    secretRef:
+      name: ""
+  users: []
+
+talos:
+  version: v1.13.6
+  schematicID: ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515
+  imageFactoryURL: https://factory.talos.dev
+  imageFactoryCA: ""
+  installerRepository: factory.talos.dev/installer
+  registryMirrors: {}

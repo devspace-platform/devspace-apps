@@ -1,0 +1,4 @@
+apiVersion: v2
+name: kubernetes-cluster-rd
+description: ApplicationDefinition registration for kubernetes-cluster
+version: 0.1.0
