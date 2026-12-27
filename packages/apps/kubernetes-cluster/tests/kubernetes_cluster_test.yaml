@@ -1,0 +1,198 @@
+suite: kubernetes-cluster
+templates:
+  - helmreleases.yaml
+release:
+  name: kubernetes-cluster-demo
+  namespace: tenant-test
+kubernetesProvider:
+  scheme:
+    helm.toolkit.fluxcd.io/v2/HelmRelease:
+      gvr:
+        group: helm.toolkit.fluxcd.io
+        version: v2
+        resource: helmreleases
+      namespaced: true
+tests:
+  - it: renders the control plane and the pool under the vendor release names
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: kubernetes-demo
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: kubernetes-nodes-demo-md0
+        documentIndex: 1
+      - equal:
+          path: metadata.labels
+          value:
+            sharding.fluxcd.io/key: tenants
+      - equal:
+          path: spec.dependsOn
+          value:
+            - name: kubernetes-demo
+        documentIndex: 1
+
+  - it: relabels objects the platform charts mark as Kubernetes
+    asserts:
+      - equal:
+          path: spec.postRenderers[0].kustomize.patches[0].target.labelSelector
+          value: apps.cozystack.io/application.kind=Kubernetes
+      - matchRegex:
+          path: spec.postRenderers[0].kustomize.patches[0].patch
+          pattern: "value: KubernetesCluster"
+
+  - it: passes form fields to the vendor charts
+    set:
+      version: v1.34
+      storageClass: local
+      nodes.instanceType: u1.xlarge
+      nodes.minReplicas: 2
+      nodes.maxReplicas: 5
+      nodes.diskSize: 50Gi
+      controlPlane.replicas: 3
+      addons.ingressNginx.enabled: true
+      addons.ingressNginx.hosts: [app.example.org]
+    asserts:
+      - equal:
+          path: spec.values.version
+          value: v1.34
+      - equal:
+          path: spec.values.storageClass
+          value: local
+        documentIndex: 0
+      - equal:
+          path: spec.values.controlPlane.replicas
+          value: 3
+        documentIndex: 0
+      - equal:
+          path: spec.values.controlPlane.apiServer.resourcesPreset
+          value: c1.medium
+        documentIndex: 0
+      - equal:
+          path: spec.values.addons.ingressNginx
+          value:
+            enabled: true
+            exposeMethod: Proxied
+            hosts: [app.example.org]
+            valuesOverride: {}
+        documentIndex: 0
+      - notExists:
+          path: spec.values.nodes
+        documentIndex: 0
+      - isSubset:
+          path: spec.values
+          content:
+            cluster: demo
+            storageClass: replicated
+            instanceType: u1.xlarge
+            minReplicas: 2
+            maxReplicas: 5
+            diskSize: 50Gi
+            roles: [ingress-nginx]
+            osImage:
+              builtin: {}
+        documentIndex: 1
+
+  - it: passes hidden and unknown fields through
+    set:
+      talos.version: v1.13.12
+      etcd.replicas: 5
+      controlPlane.apiServer.resourcesPreset: c1.large
+      nodes.gpus: [{name: nvidia.com/TU104GL}]
+      nodes.routeTable: custom
+    asserts:
+      - equal:
+          path: spec.values.talos.version
+          value: v1.13.12
+      - equal:
+          path: spec.values.etcd.replicas
+          value: 5
+        documentIndex: 0
+      - equal:
+          path: spec.values.controlPlane.apiServer.resourcesPreset
+          value: c1.large
+        documentIndex: 0
+      - equal:
+          path: spec.values.gpus
+          value: [{name: nvidia.com/TU104GL}]
+        documentIndex: 1
+      - equal:
+          path: spec.values.routeTable
+          value: custom
+        documentIndex: 1
+
+  - it: replaces the built-in image with a factory one
+    set:
+      nodes.osImage.factory.imageFactoryURL: https://factory.example.org
+    asserts:
+      - equal:
+          path: spec.values.osImage
+          value:
+            factory:
+              imageFactoryURL: https://factory.example.org
+        documentIndex: 1
+
+  - it: keeps platform values and the parent cluster out of reach
+    set:
+      _cluster.root-host: evil.example.org
+      nodes._cluster.root-host: evil.example.org
+      nodes._namespace.etcd: tenant-other
+      nodes.cluster: other
+      nodes.version: v1.31
+    asserts:
+      - notExists:
+          path: spec.values._cluster
+      - notExists:
+          path: spec.values._namespace
+        documentIndex: 1
+      - equal:
+          path: spec.values.cluster
+          value: demo
+        documentIndex: 1
+      - equal:
+          path: spec.values.version
+          value: v1.35
+        documentIndex: 1
+
+  - it: refuses the name of an existing Kubernetes application
+    kubernetesProvider:
+      objects:
+        - apiVersion: helm.toolkit.fluxcd.io/v2
+          kind: HelmRelease
+          metadata:
+            name: kubernetes-demo
+            namespace: tenant-test
+    asserts:
+      - failedTemplate:
+          errorMessage: HelmRelease kubernetes-demo already exists and belongs to another application, choose a different cluster name
+
+  - it: refuses the name of an existing KubernetesNodes pool
+    kubernetesProvider:
+      objects:
+        - apiVersion: helm.toolkit.fluxcd.io/v2
+          kind: HelmRelease
+          metadata:
+            name: kubernetes-nodes-demo-md0
+            namespace: tenant-test
+            annotations:
+              meta.helm.sh/release-name: other
+    asserts:
+      - failedTemplate:
+          errorMessage: HelmRelease kubernetes-nodes-demo-md0 already exists and belongs to another application, choose a different cluster name
+
+  - it: upgrades its own releases
+    kubernetesProvider:
+      objects:
+        - apiVersion: helm.toolkit.fluxcd.io/v2
+          kind: HelmRelease
+          metadata:
+            name: kubernetes-demo
+            namespace: tenant-test
+            annotations:
+              meta.helm.sh/release-name: kubernetes-cluster-demo
+    asserts:
+      - hasDocuments:
+          count: 2

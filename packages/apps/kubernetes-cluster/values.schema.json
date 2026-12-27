@@ -1,0 +1,193 @@
+{
+  "title": "Chart Values",
+  "type": "object",
+  "x-cozystack-name": {
+    "type": "string",
+    "description": "Cluster name.",
+    "maxLength": 32
+  },
+  "properties": {
+    "version": {
+      "description": "Kubernetes version of the control plane and the nodes.",
+      "type": "string",
+      "default": "v1.35",
+      "enum": [
+        "v1.35",
+        "v1.34",
+        "v1.33",
+        "v1.32",
+        "v1.31"
+      ]
+    },
+    "storageClass": {
+      "description": "Storage for volumes in the cluster. Cannot be changed later.",
+      "type": "string",
+      "default": "replicated",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$",
+      "x-kubernetes-validations": [
+        {
+          "rule": "self == oldSelf",
+          "message": "storageClass is immutable"
+        }
+      ],
+      "x-cozystack-options": {
+        "source": "storageclass"
+      }
+    },
+    "nodes": {
+      "description": "Worker nodes. The cluster adds and removes them between the minimum and the maximum by load.",
+      "type": "object",
+      "default": {},
+      "required": [
+        "diskSize",
+        "instanceType",
+        "maxReplicas",
+        "minReplicas"
+      ],
+      "properties": {
+        "diskSize": {
+          "description": "Node disk for images, logs and temporary data.",
+          "default": "20Gi",
+          "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "x-kubernetes-int-or-string": true
+        },
+        "instanceType": {
+          "description": "CPU and memory of each node.",
+          "type": "string",
+          "default": "u1.medium",
+          "x-cozystack-options": {
+            "source": "instancetype"
+          }
+        },
+        "maxReplicas": {
+          "description": "Maximum number of nodes under load.",
+          "type": "integer",
+          "default": 10,
+          "minimum": 0
+        },
+        "minReplicas": {
+          "description": "Minimum number of nodes. 0 starts them on demand.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0
+        }
+      }
+    },
+    "controlPlane": {
+      "description": "Control plane. It runs on the platform side and takes no worker nodes.",
+      "type": "object",
+      "default": {},
+      "required": [
+        "replicas"
+      ],
+      "properties": {
+        "replicas": {
+          "description": "Number of control plane replicas. Use 2 or more for high availability.",
+          "type": "integer",
+          "default": 2,
+          "minimum": 1
+        }
+      }
+    },
+    "addons": {
+      "description": "Components installed into the cluster.",
+      "type": "object",
+      "default": {},
+      "required": [
+        "certManager",
+        "gatewayAPI",
+        "ingressNginx",
+        "monitoringAgents"
+      ],
+      "properties": {
+        "certManager": {
+          "description": "Issues and renews TLS certificates.",
+          "type": "object",
+          "default": {},
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "description": "Install cert-manager.",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "gatewayAPI": {
+          "description": "Gateway API support in the cluster.",
+          "type": "object",
+          "default": {},
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "description": "Enable Gateway API.",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "ingressNginx": {
+          "description": "Ingress controller for HTTP and HTTPS traffic.",
+          "type": "object",
+          "default": {},
+          "required": [
+            "enabled",
+            "exposeMethod"
+          ],
+          "properties": {
+            "enabled": {
+              "description": "Install ingress-nginx.",
+              "type": "boolean",
+              "default": false
+            },
+            "exposeMethod": {
+              "description": "Proxied sends traffic for the domains below through the platform ingress. LoadBalancer gives the controller its own public IP.",
+              "type": "string",
+              "default": "Proxied",
+              "enum": [
+                "Proxied",
+                "LoadBalancer"
+              ]
+            },
+            "hosts": {
+              "description": "Domains served by this cluster. Used only with Proxied.",
+              "type": "array",
+              "default": [],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "monitoringAgents": {
+          "description": "Collects metrics and logs of the cluster.",
+          "type": "object",
+          "default": {},
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "description": "Send metrics and logs of the cluster to the monitoring of the tenant.",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

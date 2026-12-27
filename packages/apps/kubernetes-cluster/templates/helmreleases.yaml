@@ -1,0 +1,68 @@
+{{- $name := trimPrefix "kubernetes-cluster-" .Release.Name }}
+{{- $clusterRelease := printf "kubernetes-%s" $name }}
+{{- $cluster := omit .Values "nodes" }}
+{{- $nodes := deepCopy .Values.nodes }}
+{{- range $values := list $cluster $nodes }}
+{{- range $key := keys $values }}
+{{- if hasPrefix "_" $key }}
+{{- $_ := unset $values $key }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $_ := set $nodes "cluster" $name }}
+{{- $_ := set $nodes "version" .Values.version }}
+{{- $_ := set $nodes "talos" .Values.talos }}
+{{- if hasKey ($nodes.osImage | default dict) "factory" }}
+{{- $_ := unset $nodes.osImage "builtin" }}
+{{- end }}
+{{- $releases := list
+      (dict "name" $clusterRelease "chart" "cozystack-kubernetes-application-kubevirt-kubernetes" "values" $cluster)
+      (dict "name" (printf "kubernetes-nodes-%s-md0" $name) "chart" "cozystack-kubernetes-nodes-application-kubevirt-kubernetes-nodes" "values" $nodes "dependsOn" $clusterRelease)
+}}
+{{- range $releases }}
+{{- with lookup "helm.toolkit.fluxcd.io/v2" "HelmRelease" $.Release.Namespace .name }}
+{{- if ne (dig "metadata" "annotations" "meta.helm.sh/release-name" "" .) $.Release.Name }}
+{{- fail (printf "HelmRelease %s already exists and belongs to another application, choose a different cluster name" .metadata.name) }}
+{{- end }}
+{{- end }}
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ .name }}
+  labels:
+    sharding.fluxcd.io/key: tenants
+spec:
+  interval: 5m
+  maxHistory: 5
+  chartRef:
+    kind: ExternalArtifact
+    name: {{ .chart }}
+    namespace: cozy-system
+  {{- with .dependsOn }}
+  dependsOn:
+    - name: {{ . }}
+  {{- end }}
+  {{- range list "install" "upgrade" }}
+  {{ . }}:
+    timeout: 20m
+    disableWait: true
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 30s
+  {{- end }}
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              labelSelector: apps.cozystack.io/application.kind=Kubernetes
+            patch: |
+              - op: replace
+                path: /metadata/labels/apps.cozystack.io~1application.kind
+                value: KubernetesCluster
+  valuesFrom:
+    - kind: Secret
+      name: cozystack-values
+  values:
+    {{- toYaml .values | nindent 4 }}
+{{- end }}

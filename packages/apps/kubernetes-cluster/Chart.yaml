@@ -1,0 +1,4 @@
+apiVersion: v2
+name: kubernetes-cluster
+description: Managed Kubernetes cluster with a worker pool
+version: 0.1.0
