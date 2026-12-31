@@ -1,22 +1,26 @@
+# Do not rename this file. Its name is part of the signing identity
+# that the Cozystack package index checks for our packages.
 name: release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
 
-# По умолчанию токену workflow не даём ничего,
-# нужные права поднимаем на уровне job.
+# The workflow token has no permissions by default,
+# each job requests the ones it needs.
 permissions: {}
 
 jobs:
   publish:
+    # The repository is public, so anyone can call this workflow.
+    # Only this repository may sign with our identity.
+    if: github.repository == 'devspace-platform/devspace-apps'
     runs-on: ubuntu-latest
-    # Открывает секреты environment "release".
-    # Environment привязан к тегам v*, создавать которые может только владелец org.
+    # Gives access to the secrets of the "release" environment.
+    # It only accepts v* tags, and only the ruleset bypass list can create those.
     environment: release
     permissions:
       contents: read   # checkout
-      id-token: write  # OIDC-токен для keyless cosign
+      id-token: write  # OIDC token for keyless cosign
     env:
       REGISTRY: harbor.devspace.cloupard.io
       OCI_REPO: devspace-apps/packages
@@ -25,7 +29,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 0  # полная история: cozypkg push берёт провенанс из git describe
+          fetch-depth: 0  # full history, cozypkg push takes provenance from git describe
 
       - name: Install flux CLI
         uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac  # v2.10.2
@@ -35,8 +39,8 @@ jobs:
 
       - name: Install cozypkg
         run: |
-          # Версию держи в соответствии с кластерами.
-          # Имя ассета сверь со страницей релиза cozystack.
+          # Keep this version in line with the clusters.
+          # Check the asset name on the cozystack release page.
           curl -fsSL -o /tmp/cozypkg.tgz \
             https://github.com/cozystack/cozystack/releases/download/v1.7.4/cozypkg-linux-amd64.tar.gz
           tar -xzf /tmp/cozypkg.tgz -C /tmp
@@ -44,9 +48,9 @@ jobs:
           cozypkg --version
 
       - name: Login to Harbor
-        # Секреты передаются через env, а не подстановкой в текст скрипта:
-        # подстановка ${{ }} происходит до запуска шелла, и $ в логине робота
-        # (robot$devspace-apps+...) шелл съел бы как свою переменную.
+        # Secrets go through env and are not substituted into the script text.
+        # ${{ }} is expanded before the shell starts, so the shell would treat
+        # the $ in the robot login (robot$devspace-apps+...) as a variable.
         env:
           HARBOR_USER: ${{ secrets.HARBOR_ROBOT_USER }}
           HARBOR_TOKEN: ${{ secrets.HARBOR_ROBOT_TOKEN }}
@@ -60,7 +64,7 @@ jobs:
         run: cozypkg push "oci://${REGISTRY}/${OCI_REPO}:${GITHUB_REF_NAME}" --path .
 
       - name: Sign (keyless)
-        # Подпись без ключа: cosign берёт OIDC-токен job'ы (id-token: write),
-        # identity в сертификате = этот workflow этого репозитория.
-        # cosign сам разрешит тег в digest и подпишет digest.
+        # Keyless signing, cosign uses the OIDC token of this job (id-token: write).
+        # The certificate identity is release.yaml@refs/heads/main for every release.
+        # cosign resolves the tag to a digest and signs the digest.
         run: cosign sign --yes "${REGISTRY}/${OCI_REPO}:${GITHUB_REF_NAME}"
